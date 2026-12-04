@@ -1,18 +1,17 @@
-name: Python-Package-Structure
-on:
-  push:
-    branches:
-      - main
+name: Telecom checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
 jobs:
-  run:
+  tests:
     runs-on: ubuntu-latest
-    container: docker://dvcorg/cml-py3:latest
     steps:
-      - uses: actions/checkout@v2
-      - name: cml_run
-        run: |
-          pip install -r requirements.txt
-          python scripts/script.py
-      - name: run-tests
-        run: |
-          python -m unittest tests.test_script
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen --python 3.12
+      - run: uv run --frozen ruff check app.py src tests/test_analytics.py scripts/generate_sample.py
+      - run: uv run --frozen pytest -q
+      - run: uv run --frozen python -m telecom.run

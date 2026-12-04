@@ -1,27 +1,56 @@
-import sys
-sys.path.insert(0, './dashboard')
+"""Read-only dashboard for the published telecom snapshot."""
 
+import os
+from pathlib import Path
+
+import duckdb
 import streamlit as st
-from dashboard.multiapp import MultiApp
-from dashboard import user_engagement, user_experience , user_satisfaction, predict_satisfaction
-# import your app modules here
 
-st.set_page_config(page_title="TellCo Telecom Analytics", layout="wide")
+st.set_page_config(page_title="Telecom user analytics", layout="wide")
+st.title("Telecom user analytics")
 
-app = MultiApp()
+database = Path(os.getenv("TELECOM_DB", "demo/telecom.duckdb"))
+if not database.is_file():
+    st.info("Build the demo data with uv run python -m telecom.run, then refresh.")
+    st.stop()
 
+with duckdb.connect(str(database), read_only=True) as connection:
+    summary = connection.execute("SELECT * FROM overview").fetchone()
+    users = connection.execute("SELECT * FROM users ORDER BY user_id").df()
 
-st.sidebar.markdown("""
-# TellCo's User Analytics
-### Multi-Page App
-""")
+people, sessions, traffic = st.columns(3)
+people.metric("Users", f"{summary[0]:,}")
+sessions.metric("Sessions", f"{int(summary[1]):,}")
+traffic.metric("Traffic", f"{summary[2] / 1_000_000:,.2f} MB")
 
-# Add all your application here
-
-app.add_app("user_engagement", user_engagement.app)
-app.add_app("user_experience", user_experience.app)
-app.add_app("user_satisfaction", user_satisfaction.app)
-app.add_app("predict_satisfaction", predict_satisfaction.app)
-
-# The main app
-app.run()
+engagement, experience, proxy = st.tabs(
+    ["Engagement", "Experience", "Satisfaction proxy"]
+)
+with engagement:
+    st.subheader("Sessions and traffic by engagement segment")
+    st.bar_chart(users.groupby("engagement_segment")["sessions"].sum())
+    st.dataframe(users[["user_id", "sessions", "duration_seconds", "traffic_bytes"]])
+with experience:
+    st.subheader("User experience by handset")
+    st.dataframe(
+        users.groupby("handset")[
+            ["mean_rtt_ms", "mean_throughput_kbps", "mean_retransmit_bytes"]
+        ]
+        .mean()
+        .reset_index()
+    )
+with proxy:
+    st.subheader("Distance from the weakest segments")
+    st.caption(
+        "This score uses network and usage metrics. It does not measure customer sentiment."
+    )
+    st.dataframe(
+        users[
+            [
+                "user_id",
+                "engagement_distance",
+                "experience_distance",
+                "satisfaction_proxy",
+            ]
+        ].sort_values("satisfaction_proxy", ascending=False)
+    )

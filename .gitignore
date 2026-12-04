@@ -1,2 +1,17 @@
 __pycache__/
 .trunk
+.venv/
+.ruff_cache/
+.pytest_cache/
+.ipynb_checkpoints/
+demo/
+*.duckdb
+*.duckdb.wal
+/data/*
+!/data/field_descriptions.csv
+!/data/sample/
+/models/
+/db/
+/dashboard _images/
+/notebooks/table
+/.travis.yml
