@@ -5,13 +5,24 @@ on: [push, pull_request]
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen --python 3.12
       - run: uv run --frozen ruff check app.py src tests/test_analytics.py scripts/generate_sample.py
       - run: uv run --frozen pytest -q
-      - run: uv run --frozen python -m telecom.run
+      - run: uv run --frozen python -m telecom.run > telecom-summary.txt
+      - name: Save verified demo output
+        uses: actions/upload-artifact@v4
+        with:
+          name: telecom-demo
+          path: telecom-summary.txt
+          if-no-files-found: error
+          retention-days: 7
