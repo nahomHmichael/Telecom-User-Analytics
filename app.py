@@ -15,9 +15,16 @@ if not database.is_file():
     st.stop()
 
 with duckdb.connect(str(database), read_only=True) as connection:
-    summary = connection.execute("SELECT * FROM overview").fetchone()
     users = connection.execute("SELECT * FROM users ORDER BY user_id").df()
 
+handsets = st.multiselect("Filter by handset", sorted(users["handset"].dropna().unique()))
+if handsets:
+    users = users[users["handset"].isin(handsets)]
+if users.empty:
+    st.info("No users in this selection.")
+    st.stop()
+summary = len(users), users["sessions"].sum(), users["traffic_bytes"].sum()
+st.caption("Segments were fitted on the full snapshot. The filter changes the summaries only.")
 people, sessions, traffic = st.columns(3)
 people.metric("Users", f"{summary[0]:,}")
 sessions.metric("Sessions", f"{int(summary[1]):,}")
